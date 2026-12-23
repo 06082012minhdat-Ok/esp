@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xưởng Noel ESP32</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#07162b; --pine:#0d3b34; --card:rgba(16,42,62,.82); --line:rgba(244,197,90,.25);
+  --snow:#f4f8ff; --mute:#a9bdd4; --gold:#f4c55a; --red:#d62839; --green:#23885f; --ok:#4ade80;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;min-height:100vh;color:var(--snow);font:15px/1.55 "Be Vietnam Pro",system-ui,sans-serif;
+  background:radial-gradient(circle at 85% 8%,#22486b 0,transparent 35%),linear-gradient(180deg,var(--night),var(--pine)) fixed}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.2;margin:0}
+h2{font-size:20px;color:var(--gold);margin-bottom:12px}
+.hide{display:none!important}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+main{max-width:980px;margin:auto;padding:8px 16px 110px;position:relative;z-index:1}
+
+/* Dây đèn */
+.lights{display:flex;justify-content:space-between;padding:0 8px;height:34px;overflow:hidden;border-top:2px solid #1f5a45}
+.lights i{flex:none;width:11px;height:17px;margin-top:4px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;
+  background:var(--c);box-shadow:0 0 12px 3px var(--c);animation:blink 1.8s infinite;animation-delay:var(--d)}
+@keyframes blink{50%{opacity:.3;box-shadow:none}}
+
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 18px}
+header h1{font-size:clamp(24px,6vw,38px);color:var(--snow);text-shadow:0 3px 0 var(--red)}
+header p{margin:0;color:var(--mute);width:100%}
+header .right{margin-left:auto;display:flex;gap:8px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px;
+  box-shadow:0 10px 30px rgba(0,0,0,.28),inset 0 3px 0 rgba(255,255,255,.12)}
+input,select,textarea,button{font:inherit;color:var(--snow)}
+input,select,textarea{background:#08192b;border:1px solid #31506f;border-radius:10px;padding:10px 12px;max-width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+button,.btn{cursor:pointer;border:0;border-radius:999px;padding:10px 18px;font-weight:600;background:var(--green);
+  color:#fff;text-decoration:none;display:inline-block;transition:transform .12s,filter .12s}
+button:hover,.btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+button:disabled{opacity:.55;cursor:wait;transform:none}
+.red{background:var(--red)} .gold{background:var(--gold);color:#3b2600} .ghost{background:rgba(255,255,255,.12)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.note{color:var(--mute);font-size:14px}
+
+/* Đăng nhập */
+.auth{max-width:760px;margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+.auth svg{width:100%;max-height:340px}
+.tabs{display:flex;gap:6px;background:#08192b;border-radius:999px;padding:5px;margin-bottom:14px}
+.tabs button{flex:1;background:transparent}
+.tabs button.on{background:var(--red)}
+#authForm input:not([type=checkbox]){width:100%;margin-bottom:10px}
+#authForm button{width:100%}
+#authMsg{min-height:22px;margin-top:10px;color:var(--gold)}
+@media(max-width:640px){.auth{grid-template-columns:1fr}.auth svg{max-height:190px}}
+
+/* Trạng thái */
+.badge{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:#08192b;font-weight:600}
+.badge::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--red)}
+.badge.on::before{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.grid div{background:#08192b;border-radius:12px;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+.grid small{display:block;color:var(--mute)}
+#error{white-space:pre-wrap;background:rgba(214,40,57,.18);border:1px solid var(--red);border-radius:12px;padding:10px 12px;margin-top:12px;font:13px "JetBrains Mono",monospace}
+
+/* Trình sửa code */
+.editor{display:flex;height:420px;background:#061220;border:1px solid #31506f;border-radius:12px;overflow:hidden}
+.editor pre,.editor textarea{font:14px/22px "JetBrains Mono",Consolas,monospace;margin:0;padding:10px}
+#gutter{width:48px;flex:none;text-align:right;color:#55718f;background:#08192b;overflow:hidden;max-height:none;border-radius:0}
+#code{flex:1;min-width:0;border:0;border-radius:0;resize:none;white-space:pre;tab-size:4}
+#libs{width:100%;font-family:"JetBrains Mono",monospace}
+pre{font:13px/1.6 "JetBrains Mono",Consolas,monospace;background:#061220;border-radius:12px;padding:12px;overflow:auto;max-height:280px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#gutter{white-space:pre;padding-right:8px}
+#dirty{color:var(--gold)}
+summary{cursor:pointer;font:600 20px "Baloo 2",system-ui;color:var(--gold)}
+code{font-family:"JetBrains Mono",monospace;background:#08192b;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;background:var(--snow);color:#10233a;
+  border-left:8px solid var(--red);border-radius:12px;padding:12px 18px;width:max-content;max-width:calc(100% - 32px);box-shadow:0 8px 30px #0008}
+.hills{position:fixed;bottom:0;left:0;width:100%;height:70px;z-index:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<svg class="hills" viewBox="0 0 1000 70" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 45Q160 5 340 40T700 34T1000 26V70H0Z" fill="#dce9f8" opacity=".25"/>
+  <path d="M0 60Q220 28 480 56T1000 48V70H0Z" fill="#f4f8ff" opacity=".55"/>
+</svg>
+<div class="lights" id="lights" aria-hidden="true"></div>
+
+<main>
+  <header>
+    <h1>🎄 Xưởng Noel ESP32</h1>
+    <div class="right">
+      <button id="snowBtn" class="ghost" type="button">❄️ Tuyết</button>
+      <button id="logout" class="red hide" type="button">Đăng xuất</button>
+    </div>
+    <p>Gửi code từ xa cho ESP32-C3 Super Mini và ESP32 <span id="who"></span></p>
+  </header>
+
+  <!-- ĐĂNG NHẬP / ĐĂNG KÝ -->
+  <section id="auth" class="auth">
+    <svg viewBox="0 0 220 260" aria-hidden="true">
+      <rect x="98" y="212" width="24" height="30" fill="#7a4a24"/>
+      <path d="M110 34 162 108H136L182 166H150L198 220H22L70 166H38L84 108H58Z" fill="#1f8a5b"/>
+      <path d="M62 112Q112 134 156 104M46 170Q112 196 172 160" stroke="#f4c55a" stroke-width="4" fill="none"/>
+      <g fill="#d62839"><circle cx="96" cy="88" r="8"/><circle cx="138" cy="145" r="8"/><circle cx="70" cy="198" r="8"/><circle cx="150" cy="202" r="8"/></g>
+      <g fill="#7dd3fc"><circle cx="124" cy="96" r="6"/><circle cx="84" cy="148" r="6"/><circle cx="112" cy="194" r="6"/></g>
+      <path d="m110 8 7 18h19l-15 12 6 19-17-11-17 11 6-19-15-12h19Z" fill="#f4c55a"/>
+    </svg>
+    <div class="card">
+      <div class="tabs">
+        <button type="button" id="tabIn" class="on">Đăng nhập</button>
+        <button type="button" id="tabUp">Đăng ký</button>
+      </div>
+      <form id="authForm">
+        <input id="email" type="email" placeholder="Email" autocomplete="email" required>
+        <input id="password" type="password" placeholder="Mật khẩu (ít nhất 6 ký tự)" minlength="6" autocomplete="current-password" required>
+        <input id="password2" class="hide" type="password" placeholder="Nhập lại mật khẩu" autocomplete="new-password">
+        <label class="note"><input type="checkbox" id="showPass"> Hiện mật khẩu</label>
+        <div class="row"><button class="gold" id="authBtn">Vào xưởng 🎁</button></div>
+        <div id="authMsg" role="status"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- BẢNG ĐIỀU KHIỂN -->
+  <div id="app" class="hide">
+    <section class="card">
+      <h2>🛷 Mạch của tôi</h2>
+      <div class="row">
+        <select id="device" aria-label="Chọn mạch"></select>
+        <span id="online" class="badge">Chưa có mạch</span>
+        <button id="delDevice" class="ghost" type="button" style="margin-left:auto">🗑 Xóa mạch</button>
+      </div>
+      <form id="addForm" class="row">
+        <input id="newName" placeholder="Tên mạch mới, vd: Đèn phòng" maxlength="60" required>
+        <select id="newBoard" aria-label="Loại mạch">
+          <option value="c3">ESP32-C3 Super Mini</option>
+          <option value="esp32">ESP32 (CH340/CP2102)</option>
+        </select>
+        <button>+ Thêm mạch</button>
+      </form>
+    </section>
+
+    <p id="empty" class="card hide">Bạn chưa có mạch nào. Đặt tên rồi bấm <b>+ Thêm mạch</b> để bắt đầu nhé 🎅</p>
+
+    <div id="panel" class="hide">
+      <section class="card">
+        <h2>❄️ Trạng thái</h2>
+        <div class="grid">
+          <div><small>Code</small><b id="state">-</b></div>
+          <div><small>Phiên bản</small><b id="version">-</b></div>
+          <div><small>Chip</small><span id="chip">-</span></div>
+          <div><small>Địa chỉ IP</small><span id="ip">-</span></div>
+          <div><small>Sóng WiFi</small><span id="rssi">-</span></div>
+          <div><small>RAM trống</small><span id="ram">-</span></div>
+          <div><small>Đã chạy được</small><span id="uptime">-</span></div>
+          <div><small>Liên lạc lần cuối</small><span id="seen">-</span></div>
+        </div>
+        <div id="error" class="hide"></div>
+      </section>
+
+      <details class="card" id="setup">
+        <summary>🔌 Kết nối mạch này (làm 1 lần)</summary>
+        <p>Mã mạch: <code id="devId"></code><br>Mật khẩu mạch: <code id="devToken">••••••••</code>
+          <button id="showToken" class="ghost" type="button">Hiện</button></p>
+        <div class="row">
+          <input id="ssid" placeholder="Tên WiFi (2.4GHz)" autocomplete="off">
+          <input id="wifiPass" type="password" placeholder="Mật khẩu WiFi" autocomplete="off">
+        </div>
+        <div class="row">
+          <button id="dlConfig" class="gold" type="button">⬇ Tải config.py</button>
+          <a class="btn" href="main.py" download>⬇ Tải main.py</a>
+        </div>
+        <p class="note">Dùng Thonny nạp MicroPython, lưu 2 file trên vào mạch rồi bấm RESET. WiFi chỉ được ghi vào file tải về, không gửi lên server.</p>
+      </details>
+
+      <section class="card">
+        <h2>✏️ Sửa code <small id="dirty" class="hide">● chưa gửi</small></h2>
+        <div class="row" style="margin:0 0 10px">
+          <select id="sample" aria-label="Mẫu code">
+            <option value="">🎁 Chọn mẫu code…</option>
+            <option value="blink">Nháy đèn</option>
+            <option value="breathe">Đèn thở đêm Noel</option>
+            <option value="xmas">Đèn chớp kiểu Noel</option>
+          </select>
+          <span class="note">Viết trong <code>setup()</code> và <code>loop()</code>, không dùng <code>while True</code>.</span>
+        </div>
+        <div class="editor">
+          <pre id="gutter" aria-hidden="true">1</pre>
+          <textarea id="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code"></textarea>
+        </div>
+        <div class="row">
+          <button id="send" class="red" type="button">🚀 Gửi code xuống mạch</button>
+          <button id="reload" class="ghost" type="button">Tải lại bản đã lưu</button>
+          <button id="restart" class="ghost" type="button">Khởi động lại</button>
+          <button id="stop" class="ghost" type="button">⏹ Dừng code</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>📦 Thư viện</h2>
+        <textarea id="libs" rows="3" maxlength="1000" spellcheck="false" placeholder="Mỗi dòng 1 thư viện, vd:&#10;ssd1306&#10;umqtt.simple"></textarea>
+        <div class="row"><button id="install" type="button">Cài vào mạch</button></div>
+        <p class="note">Kết quả: <span id="libmsg">-</span><br>Đã có trong /lib: <span id="installed">-</span></p>
+      </section>
+
+      <section class="card"><h2>🔔 Nhật ký (lệnh print)</h2><pre id="log"></pre></section>
+      <section class="card"><h2>⭐ Code đang chạy trên mạch</h2><pre id="running"></pre></section>
+    </div>
+  </div>
+</main>
+<div id="toast" class="hide" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ===== SỬA 2 DÒNG NÀY =====
+const SUPABASE_URL = "https://XXXX.supabase.co";
+const SUPABASE_KEY = "sb_publishable_XXXX";   // publishable (anon) key, KHÔNG dùng secret key
+// ==========================
+
+const $ = id => document.getElementById(id);
+const STATES = {running:"✅ Đang chạy", error:"❌ Bị lỗi", stopped:"⏹ Đã dừng", idle:"Chưa có code", booting:"🔄 Đang khởi động"};
+const SAMPLES = {
+  blink: `from machine import Pin
+import time
+
+led = Pin(LED_PIN, Pin.OUT)
+
+def loop():
+    led.value(not led.value())
+    time.sleep(0.5)
+`,
+  breathe: `from machine import Pin, PWM
+import time
+
+led = PWM(Pin(LED_PIN), freq=1000)
+muc = 0
+buoc = 2048
+
+def loop():
+    global muc, buoc
+    muc += buoc
+    if muc >= 65535 or muc <= 0:
+        buoc = -buoc
+        muc = max(0, min(65535, muc))
+    led.duty_u16(muc)
+    time.sleep_ms(20)
+`,
+  xmas: `from machine import Pin
+import time
+
+led = Pin(LED_PIN, Pin.OUT)
+NHIP = [100, 100, 100, 100, 100, 500, 300, 100, 300, 600]
+i = 0
+
+def loop():
+    global i
+    led.value(i % 2)
+    time.sleep_ms(NHIP[i % len(NHIP)])
+    i += 1
+`
+};
+
+/* ---------- Trang trí ---------- */
+const COLORS = ["#ff4d5e", "#f4c55a", "#4ade80", "#60c8ff"];
+for (let i = 0; i < Math.min(36, Math.floor(innerWidth / 32)); i++) {
+  const bulb = document.createElement("i");
+  bulb.style.setProperty("--c", COLORS[i % 4]);
+  bulb.style.setProperty("--d", (i % 4) * .45 + "s");
+  $("lights").append(bulb);
+}
+
+function remember(key, value) {
+  try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); }
+  catch { return null; }
+}
+const canvas = $("snow"), ctx = canvas.getContext("2d");
+let flakes = [], snowing = remember("snow") !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches, frame;
+function resize() {
+  canvas.width = innerWidth; canvas.height = innerHeight;
+  flakes = Array.from({length: Math.min(90, innerWidth / 10)}, () =>
+    ({x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1 + Math.random() * 2.5}));
+}
+function fall() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!snowing) return;
+  ctx.fillStyle = "rgba(255,255,255,.75)";
+  for (const f of flakes) {
+    f.y += f.r * .35; f.x += Math.sin(f.y / 40) * .35;
+    if (f.y > canvas.height) { f.y = -5; f.x = Math.random() * canvas.width; }
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
+  }
+  frame = requestAnimationFrame(fall);
+}
+addEventListener("resize", resize);
+resize(); fall();
+$("snowBtn").onclick = () => {
+  snowing = !snowing;
+  remember("snow", snowing ? "on" : "off");
+  cancelAnimationFrame(frame); fall();
+};
+
+/* ---------- Tiện ích ---------- */
+let toastTimer;
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").classList.remove("hide");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.add("hide"), 5000);
+}
+function explain(error) {
+  const known = {
+    "Invalid login credentials": "Sai email hoặc mật khẩu.",
+    "User already registered": "Email này đã đăng ký rồi.",
+    "Email not confirmed": "Email chưa được xác nhận.",
+    "Signups not allowed for this instance": "Chủ trang đang tắt đăng ký."
+  };
+  if (/rate limit/i.test(error.message)) return "Bạn thử quá nhiều lần, chờ một lát nhé.";
+  if (/toi da 5 mach/i.test(error.message)) return "Mỗi tài khoản tối đa 5 mạch.";
+  if (/fetch/i.test(error.message)) return "Không kết nối được Supabase. Kiểm tra mạng, URL và key.";
+  return known[error.message] || error.message;
+}
+async function busy(button, work) {
+  button.disabled = true;
+  try { await work(); }
+  catch (e) { toast(explain(e)); }
+  finally { button.disabled = false; }
+}
+const must = ({data, error}) => { if (error) throw error; return data; };
+
+/* ---------- Đăng nhập / đăng ký ---------- */
+const configured = !SUPABASE_URL.includes("XXXX") && !SUPABASE_KEY.includes("XXXX");
+let db = null;
+let signUp = false;
+
+function setMode(isSignUp) {
+  signUp = isSignUp;
+  $("tabIn").classList.toggle("on", !signUp);
+  $("tabUp").classList.toggle("on", signUp);
+  $("password2").classList.toggle("hide", !signUp);
+  $("password2").required = signUp;
+  $("password").autocomplete = signUp ? "new-password" : "current-password";
+  $("authBtn").textContent = signUp ? "Tạo tài khoản ⭐" : "Vào xưởng 🎁";
+  $("authMsg").textContent = "";
+}
+$("tabIn").onclick = () => setMode(false);
+$("tabUp").onclick = () => setMode(true);
+$("showPass").onchange = e => $("password").type = $("password2").type = e.target.checked ? "text" : "password";
+
+$("authForm").onsubmit = async e => {
+  e.preventDefault();
+  const msg = $("authMsg");
+  if (!db) { msg.textContent = "Chưa điền SUPABASE_URL và SUPABASE_KEY trong index.html."; return; }
+  if (signUp && $("password").value !== $("password2").value) { msg.textContent = "Hai mật khẩu chưa giống nhau."; return; }
+  const account = {email: $("email").value.trim(), password: $("password").value};
+  $("authBtn").disabled = true;
+  msg.textContent = "Đang xử lý…";
+  try {
+    const data = must(await (signUp ? db.auth.signUp(account) : db.auth.signInWithPassword(account)));
+    msg.textContent = data.session ? "" : "Đã đăng ký. Mở email để xác nhận rồi đăng nhập.";
+  } catch (error) {
+    msg.textContent = explain(error);
+  } finally {
+    $("authBtn").disabled = false;
+  }
+};
+$("logout").onclick = () => {
+  if (!discardOk()) return;
+  savedCode = $("code").value;
+  db.auth.signOut();
+};
+
+/* ---------- Mạch ---------- */
+let userId = null, current = null, loadedId = null, savedCode = "", clockOffset = 0, pollTimer, session = 0;
+
+const isDirty = () => loadedId !== null && $("code").value !== savedCode;
+const discardOk = () => !isDirty() || confirm("Code chưa gửi sẽ mất. Tiếp tục?");
+addEventListener("beforeunload", e => { if (isDirty()) e.preventDefault(); });
+
+async function enter(user) {
+  if (userId === user.id) return;
+  userId = user.id;
+  const mine = ++session;
+  $("auth").classList.add("hide");
+  $("app").classList.remove("hide");
+  $("logout").classList.remove("hide");
+  $("who").textContent = "· " + user.email;
+  $("password").value = $("password2").value = "";
+  try {
+    const before = Date.now();
+    const now = must(await db.rpc("server_time"));
+    clockOffset = new Date(now) - (before + Date.now()) / 2;
+    await loadDevices();
+  } catch (e) { toast(explain(e)); }
+  poll(mine);
+}
+
+function leave() {
+  userId = null; current = null; loadedId = null; session++;
+  clearTimeout(pollTimer);
+  for (const id of ["code", "libs", "ssid", "wifiPass"]) $(id).value = "";
+  for (const id of ["log", "running", "devId", "who"]) $(id).textContent = "";
+  $("device").replaceChildren();
+  $("app").classList.add("hide");
+  $("logout").classList.add("hide");
+  $("auth").classList.remove("hide");
+}
+
+async function poll(mine) {
+  if (mine !== session) return;
+  if (!document.hidden && loadedId) await refresh();
+  if (mine === session) pollTimer = setTimeout(() => poll(mine), 3000);
+}
+
+async function loadDevices(selectId) {
+  const list = must(await db.from("devices").select("id,name,board").order("created_at"));
+  $("device").replaceChildren(...list.map(d =>
+    new Option(`${d.name} (${d.board === "c3" ? "C3" : "ESP32"})`, d.id)));
+  if (selectId) $("device").value = selectId;
+  $("empty").classList.toggle("hide", list.length > 0);
+  $("panel").classList.toggle("hide", !list.length);
+  $("device").classList.toggle("hide", !list.length);
+  $("delDevice").classList.toggle("hide", !list.length);
+  loadedId = null; current = null;
+  $("online").className = "badge";
+  $("online").textContent = list.length ? "Đang kiểm tra…" : "Chưa có mạch";
+  hideToken();
+  if (list.length) await refresh();
+}
+
+async function refresh() {
+  const id = $("device").value, mine = session;
+  if (!id) return;
+  const {data, error} = await db.from("devices").select("*").eq("id", id).maybeSingle();
+  if (mine !== session || id !== $("device").value) return;   // đã đổi mạch / đăng xuất
+  if (error || !data) {
+    $("online").className = "badge";
+    $("online").textContent = error ? "Mất kết nối Supabase" : "Mạch đã bị xóa";
+    return;
+  }
+  current = data;
+  if (loadedId !== id) {          // chỉ đổ code vào ô sửa khi mới chọn mạch
+    loadedId = id;
+    setCode(data.code);
+    savedCode = $("code").value;
+    updateDirty();
+    $("libs").value = data.libs;
+    $("devId").textContent = data.id;
+  }
+  show(data);
+}
+
+function duration(s) {
+  return s < 60 ? s + " giây" : s < 3600 ? Math.floor(s / 60) + " phút" : Math.floor(s / 3600) + " giờ";
+}
+
+function show(d) {
+  const info = d.info || {};
+  const online = !!d.last_seen && (Date.now() + clockOffset - new Date(d.last_seen)) < 20000;
+  $("online").className = "badge" + (online ? " on" : "");
+  $("online").textContent = online ? "Mạch đang online" : "Mạch offline";
+  let state = STATES[d.state] || "-";
+  if (info.code_version !== d.code_version) state = "⏳ Chờ mạch nhận code";
+  if (!online) state = d.last_seen ? "Không rõ (offline)" : "Chưa kết nối lần nào";
+  $("state").textContent = state;
+  $("version").textContent = `Web ${d.code_version} · Mạch ${d.running_version || "-"}`;
+  $("chip").textContent = info.chip || "-";
+  $("ip").textContent = info.ip || "-";
+  $("rssi").textContent = info.rssi ? info.rssi + " dBm" : "-";
+  $("ram").textContent = info.ram ? Math.round(info.ram / 1024) + " KB" : "-";
+  $("uptime").textContent = info.uptime != null ? duration(info.uptime) : "-";
+  $("seen").textContent = d.last_seen ? new Date(d.last_seen).toLocaleString("vi-VN") : "Chưa bao giờ";
+  $("error").textContent = d.error || "";
+  $("error").classList.toggle("hide", !d.error);
+  $("libmsg").textContent = info.lib_msg || "-";
+  $("installed").textContent = Array.isArray(info.libs) && info.libs.length ? info.libs.join(", ") : "-";
+  const log = $("log"), atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 20;
+  log.textContent = d.log || "(chưa có)";
+  if (atBottom) log.scrollTop = log.scrollHeight;
+  $("running").textContent = d.running_code || "(không có code nào đang chạy)";
+}
+
+$("device").onchange = () => {
+  if (!discardOk()) { $("device").value = loadedId; return; }
+  loadedId = null; current = null;
+  hideToken();
+  $("online").className = "badge";
+  $("online").textContent = "Đang kiểm tra…";
+  refresh();
+};
+
+$("addForm").onsubmit = e => {
+  e.preventDefault();
+  if (!discardOk()) return;
+  busy(e.submitter, async () => {
+    const name = $("newName").value.trim();
+    if (!name) return toast("Hãy đặt tên cho mạch.");
+    const row = must(await db.from("devices").insert({name, board: $("newBoard").value}).select("id").single());
+    $("newName").value = "";
+    await loadDevices(row.id);
+    $("setup").open = true;
+    toast("Đã thêm mạch. Tải config.py và main.py để nạp vào mạch.");
+  });
+};
+
+$("delDevice").onclick = e => {
+  if (!current || !confirm(`Xóa mạch "${current.name}" cùng code đã lưu?`)) return;
+  busy(e.target, async () => {
+    must(await db.from("devices").delete().eq("id", current.id));
+    await loadDevices();
+    toast("Đã xóa mạch.");
+  });
+};
+
+/* ---------- Kết nối mạch ---------- */
+function hideToken() { $("devToken").textContent = "••••••••"; $("showToken").textContent = "Hiện"; }
+$("showToken").onclick = () => {
+  if (!current) return;
+  if ($("showToken").textContent === "Ẩn") return hideToken();
+  $("devToken").textContent = current.token;
+  $("showToken").textContent = "Ẩn";
+};
+$("dlConfig").onclick = () => {
+  if (!current) return;
+  if (!$("ssid").value) return toast("Nhập tên WiFi trước nhé.");
+  const q = JSON.stringify;   // chuỗi JSON cũng là chuỗi Python hợp lệ
+  const text = `WIFI_SSID = ${q($("ssid").value)}
+WIFI_PASS = ${q($("wifiPass").value)}
+SUPABASE_URL = ${q(SUPABASE_URL)}
+SUPABASE_KEY = ${q(SUPABASE_KEY)}
+DEVICE_ID = ${q(current.id)}
+DEVICE_TOKEN = ${q(current.token)}
+SYNC_MS = 4000
+USE_WDT = True
+`;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], {type: "text/x-python"}));
+  link.download = "config.py";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+
+/* ---------- Trình sửa code ---------- */
+const code = $("code");
+function updateDirty() { $("dirty").classList.toggle("hide", !isDirty()); }
+function updateGutter() {
+  $("gutter").textContent = Array.from({length: code.value.split("\n").length + 1}, (_, i) => i + 1).join("\n");
+  $("gutter").scrollTop = code.scrollTop;
+}
+function setCode(text) { code.value = text; code.scrollTop = 0; updateGutter(); }
+function typed() { updateGutter(); updateDirty(); }
+code.oninput = typed;
+code.onscroll = () => $("gutter").scrollTop = code.scrollTop;
+code.onkeydown = e => {
+  const insert = text => {
+    e.preventDefault();
+    code.setRangeText(text, code.selectionStart, code.selectionEnd, "end");
+    typed();
+  };
+  if (e.key === "Tab" && !e.shiftKey) insert("    ");
+  else if (e.key === "Enter" && !e.isComposing) {
+    const line = code.value.slice(0, code.selectionStart).split("\n").pop();
+    insert("\n" + line.match(/^ */)[0] + (line.trimEnd().endsWith(":") ? "    " : ""));
+  } else if (e.key === "Escape") code.blur();
+};
+$("sample").onchange = e => {
+  const sample = SAMPLES[e.target.value];
+  e.target.value = "";
+  if (!sample || !discardOk()) return;
+  setCode(sample); updateDirty();
+};
+
+/* ---------- Gửi lệnh ---------- */
+function save(button, changes, message, after) {
+  const id = loadedId;
+  if (!id) return;
+  busy(button, async () => {
+    must(await db.from("devices").update(changes).eq("id", id).select("id").single());
+    if (after && id === loadedId) after();
+    toast(message);
+    await refresh();
+  });
+}
+$("send").onclick = e => {
+  const text = code.value;
+  if (text.length > 30000) return toast("Code dài quá 30.000 ký tự.");
+  if (/^while\s+True\s*:/m.test(text)) return toast("Đừng dùng while True, hãy viết trong def loop().");
+  save(e.target, {code: text}, "🎁 Đã gửi! Mạch sẽ khởi động lại và chạy sau khoảng 10 giây.",
+       () => { savedCode = text; updateDirty(); });
+};
+$("install").onclick = e => save(e.target, {libs: $("libs").value}, "Đã gửi lệnh cài thư viện.");
+$("restart").onclick = e => save(e.target, {command: "restart"}, "Đã gửi lệnh khởi động lại.");
+$("stop").onclick = e => save(e.target, {command: "stop"}, "Đã gửi lệnh dừng.");
+$("reload").onclick = () => {
+  if (!current || !discardOk()) return;
+  setCode(current.code); savedCode = code.value; updateDirty();
+};
+
+/* ---------- Khởi động ---------- */
+if (!window.supabase) {
+  $("authMsg").textContent = "Không tải được thư viện Supabase. Kiểm tra mạng rồi tải lại trang.";
+} else if (!configured) {
+  $("authMsg").textContent = "Chưa điền SUPABASE_URL và SUPABASE_KEY trong index.html.";
+} else {
+  db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  // setTimeout: tránh gọi Supabase ngay bên trong callback đăng nhập
+  db.auth.onAuthStateChange((_event, s) => setTimeout(() => s ? enter(s.user) : leave(), 0));
+}
+</script>
+</body>
+</html>
